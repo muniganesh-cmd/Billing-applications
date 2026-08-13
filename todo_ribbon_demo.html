@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Todo List with Ribbon Shot</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Arial,sans-serif;min-height:100vh;background:linear-gradient(135deg,#667eea,#764ba2);display:flex;justify-content:center;align-items:center;padding:20px}
+.app{width:100%;max-width:500px;background:#fff;border-radius:20px;padding:30px;box-shadow:0 15px 40px rgba(0,0,0,.25)}
+.title{text-align:center;margin-bottom:25px}.title h1{font-size:32px;color:#333}.title p{color:#777;margin-top:5px}
+.input-area{display:flex;gap:10px;margin-bottom:20px}
+#taskInput{flex:1;padding:13px;border:2px solid #ddd;border-radius:10px;outline:none;font-size:15px}
+#taskInput:focus{border-color:#667eea}
+#addBtn{border:none;background:#667eea;color:#fff;padding:0 20px;border-radius:10px;cursor:pointer;font-size:15px;font-weight:bold;transition:transform .2s,background .2s}
+#addBtn:hover{background:#5568d9;transform:translateY(-2px)}#addBtn:active{transform:scale(.95)}
+.info{display:flex;justify-content:space-between;margin-bottom:15px;color:#666;font-size:14px}
+.filters{display:flex;gap:8px;margin-bottom:20px}.filter{flex:1;padding:9px;border:none;border-radius:8px;background:#eee;cursor:pointer;transition:.2s}.filter.active{background:#667eea;color:#fff}
+#taskList{list-style:none}.task{display:flex;align-items:center;gap:10px;background:#f7f7f7;padding:12px;margin-bottom:10px;border-radius:10px;transition:transform .25s,opacity .25s,background .25s,box-shadow .25s}
+.task:hover{transform:translateY(-2px);box-shadow:0 5px 15px rgba(0,0,0,.08)}.task.completed .task-text{text-decoration:line-through;color:#999}
+.check{width:20px;height:20px;cursor:pointer}.task-text{flex:1;color:#333;word-break:break-word}.actions{display:flex;gap:5px}.actions button{border:none;padding:6px 9px;border-radius:6px;cursor:pointer;transition:transform .2s,opacity .2s}.actions button:active{transform:scale(.95)}
+.edit{background:#ffc107;color:#222}.delete{background:#dc3545;color:#fff}
+#clearCompleted{width:100%;margin-top:10px;padding:11px;border:none;border-radius:8px;background:#333;color:#fff;cursor:pointer;transition:.2s}#clearCompleted:hover{background:#222}
+.empty{text-align:center;color:#999;padding:20px}
+
+/* Paper ribbon / confetti shot */
+.ribbon{position:fixed;width:10px;height:28px;top:50%;left:50%;pointer-events:none;z-index:9999;animation:ribbonShot 900ms ease-out forwards}
+@keyframes ribbonShot{
+0%{transform:translate(-50%,-50%) rotate(0deg) scale(.2);opacity:1}
+60%{opacity:1}
+100%{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) rotate(var(--rotate)) scale(1);opacity:0}
+}
+
+@media(max-width:600px){
+.ribbon{width:7px;height:20px}.task:hover{transform:none}#addBtn:hover{transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+@media(max-width:450px){
+.app{padding:20px}.title h1{font-size:27px}.input-area{flex-direction:column}#addBtn{padding:12px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="title"><h1>📝 My Todo List</h1><p>Stay organized and get things done</p></div>
+<div class="input-area">
+<input type="text" id="taskInput" placeholder="What needs to be done?">
+<button id="addBtn">Add</button>
+</div>
+<div class="info"><span id="taskCount">0 active / 0 total</span><span id="completedCount">0 completed</span></div>
+<div class="filters">
+<button class="filter active" data-filter="all">All</button>
+<button class="filter" data-filter="active">Active</button>
+<button class="filter" data-filter="completed">Completed</button>
+</div>
+<ul id="taskList"></ul>
+<button id="clearCompleted">Clear Completed</button>
+</div>
+
+<script>
+const taskInput=document.getElementById("taskInput");
+const addBtn=document.getElementById("addBtn");
+const taskList=document.getElementById("taskList");
+const taskCount=document.getElementById("taskCount");
+const completedCount=document.getElementById("completedCount");
+const clearCompleted=document.getElementById("clearCompleted");
+const filters=document.querySelectorAll(".filter");
+
+let tasks=JSON.parse(localStorage.getItem("tasks"))||[];
+let currentFilter="all";
+
+function saveTasks(){localStorage.setItem("tasks",JSON.stringify(tasks));}
+
+function shootRibbons(){
+const count=window.innerWidth<=600?25:45;
+for(let i=0;i<count;i++){
+const ribbon=document.createElement("div");
+ribbon.className="ribbon";
+const angle=Math.random()*Math.PI*2;
+const distance=120+Math.random()*280;
+ribbon.style.setProperty("--x",`${Math.cos(angle)*distance}px`);
+ribbon.style.setProperty("--y",`${Math.sin(angle)*distance}px`);
+ribbon.style.setProperty("--rotate",`${Math.random()*720-360}deg`);
+const colors=["#ff4757","#ffa502","#2ed573","#1e90ff","#a55eea","#ff6b81"];
+ribbon.style.background=colors[Math.floor(Math.random()*colors.length)];
+ribbon.style.left=`${45+Math.random()*10}%`;
+ribbon.style.top=`${45+Math.random()*10}%`;
+document.body.appendChild(ribbon);
+setTimeout(()=>ribbon.remove(),1000);
+}
+}
+
+function addTask(){
+const text=taskInput.value.trim();
+if(!text){alert("Please enter a task!");return}
+tasks.push({id:Date.now(),text,completed:false});
+saveTasks();taskInput.value="";renderTasks();shootRibbons();taskInput.focus();
+}
+
+function renderTasks(){
+taskList.innerHTML="";
+let filtered=tasks;
+if(currentFilter==="active")filtered=tasks.filter(t=>!t.completed);
+if(currentFilter==="completed")filtered=tasks.filter(t=>t.completed);
+
+if(!filtered.length){
+const empty=document.createElement("li");empty.className="empty";empty.textContent="No tasks found.";taskList.appendChild(empty);
+}else filtered.forEach(task=>{
+const li=document.createElement("li");li.className="task";if(task.completed)li.classList.add("completed");
+const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.className="check";checkbox.checked=task.completed;
+checkbox.addEventListener("change",()=>toggleTask(task.id));
+const span=document.createElement("span");span.className="task-text";span.textContent=task.text;
+const actions=document.createElement("div");actions.className="actions";
+const edit=document.createElement("button");edit.className="edit";edit.textContent="Edit";edit.onclick=()=>editTask(task.id);
+const del=document.createElement("button");del.className="delete";del.textContent="Delete";del.onclick=()=>deleteTask(task.id);
+actions.append(edit,del);li.append(checkbox,span,actions);taskList.appendChild(li);
+});
+updateCounters();
+}
+
+function toggleTask(id){tasks=tasks.map(t=>t.id===id?{...t,completed:!t.completed}:t);saveTasks();renderTasks();}
+function deleteTask(id){tasks=tasks.filter(t=>t.id!==id);saveTasks();renderTasks();}
+function editTask(id){
+const task=tasks.find(t=>t.id===id);if(!task)return;
+const text=prompt("Edit your task:",task.text);if(text===null)return;
+if(!text.trim()){alert("Task cannot be empty!");return}
+task.text=text.trim();saveTasks();renderTasks();
+}
+function updateCounters(){
+const completed=tasks.filter(t=>t.completed).length;
+taskCount.textContent=`${tasks.length-completed} active / ${tasks.length} total`;
+completedCount.textContent=`${completed} completed`;
+}
+clearCompleted.onclick=()=>{tasks=tasks.filter(t=>!t.completed);saveTasks();renderTasks();};
+filters.forEach(btn=>btn.onclick=()=>{filters.forEach(b=>b.classList.remove("active"));btn.classList.add("active");currentFilter=btn.dataset.filter;renderTasks();});
+addBtn.onclick=addTask;
+taskInput.addEventListener("keydown",e=>{if(e.key==="Enter")addTask();});
+renderTasks();
+</script>
+</body>
+</html>
